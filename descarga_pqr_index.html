@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<!-- saved from url=(0102)file:///C:/Users/carlosmf.PROVECOL/Desktop/Portal%20PQR%20-%20Peticiones,%20Quejas%20y%20Reclamos.html -->
+<html lang="es"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Portal PQR - Peticiones, Quejas y Reclamos</title>
+  <style>
+    :root{font-family:Inter,system-ui,Arial,sans-serif}
+    body{margin:0;padding:0;background:#f4f6f8;color:#111}
+    header{background:#0b5cff;color:white;padding:1rem 1.25rem}
+    .container{max-width:980px;margin:1rem auto;padding:1rem}
+    .card{background:white;padding:1rem;border-radius:10px;box-shadow:0 6px 18px rgba(11,92,255,0.08);margin-bottom:1rem}
+    label{display:block;margin:0.5rem 0 0.25rem}
+    input,select,textarea{width:100%;padding:0.6rem;border:1px solid #d8dde6;border-radius:6px}
+    button{background:#0b5cff;color:#fff;border:0;padding:0.7rem 1rem;border-radius:8px;cursor:pointer}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:0.75rem}
+    .list{max-height:320px;overflow:auto}
+    .item{border-bottom:1px solid #eee;padding:0.7rem 0}
+    .meta{font-size:0.85rem;color:#666}
+    .actions{display:flex;gap:0.5rem;align-items:center}
+    .top-controls{display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap}
+    .badge{display:inline-block;padding:0.25rem 0.45rem;border-radius:6px;background:#eef3ff;color:#0b5cff;font-weight:600;font-size:0.8rem}
+    @media(max-width:720px){.row{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1 style="margin:0">Portal PQR</h1>
+      <div style="font-size:0.95rem;opacity:0.95">Envío y seguimiento de Peticiones, Quejas y Reclamos</div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>Enviar PQR</h2>
+      <form id="pqrForm">
+        <div class="row">
+          <div>
+            <label for="tipo">Tipo</label>
+            <select id="tipo" required="">
+              <option value="Petición">Petición</option>
+              <option value="Queja">Queja</option>
+              <option value="Reclamo">Reclamo</option>
+            </select>
+          </div>
+          <div>
+            <label for="asunto">Asunto</label>
+            <input id="asunto" required="" placeholder="Breve resumen">
+          </div>
+        </div>
+        <label for="descripcion">Descripción</label>
+        <textarea id="descripcion" rows="5" required="" placeholder="Describa el problema o la solicitud"></textarea>
+
+        <div class="row">
+          <div>
+            <label for="nombre">Nombre (opcional)</label>
+            <input id="nombre" placeholder="Nombre o usuario">
+          </div>
+          <div>
+            <label for="contacto">Contacto (correo o teléfono - opcional)</label>
+            <input id="contacto" placeholder="correo@ejemplo.com">
+          </div>
+        </div>
+
+        <div style="margin-top:0.75rem">
+          <button type="submit">Enviar PQR</button>
+          <span id="status" style="margin-left:0.8rem"></span>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0">Listado de PQR</h2>
+        <div class="top-controls">
+          <input id="qSearch" placeholder="Buscar texto...">
+          <select id="qFilter">
+            <option value="">Todos</option>
+            <option>Petición</option>
+            <option>Queja</option>
+            <option>Reclamo</option>
+          </select>
+          <button id="btnExport">Exportar CSV</button>
+        </div>
+      </div>
+
+      <div class="list" id="list"><div class="item"><div><strong>reviar</strong> <span class="badge">Petición</span></div><div class="meta">22/9/2025, 4:32:34 p.m. • AYUDA • sistemas@grupobetancur.com</div><div>esta es una prueba</div></div></div>
+    </section>
+
+  </main>
+
+  <!-- Firebase SDK (modular) - reemplaza por tus credenciales en CONFIG_Firebase_JS -->
+  <script type="module">
+    // ---------- CONFIGURAR AQUÍ (reemplaza con tu config de Firebase) ----------
+    const firebaseConfig = {
+  apiKey: "AIzaSyBnsqex-qSfZtXeUMZ4mD4FgeP8I9zrKk0",
+  authDomain: "pqr-tbj.firebaseapp.com",
+  projectId: "pqr-tbj",
+  storageBucket: "pqr-tbj.firebasestorage.app",
+  messagingSenderId: "462701814498",
+  appId: "1:462701814498:web:396de414b88dae8a2634bb",
+  measurementId: "G-1116FERGQY"
+};
+    // ---------------------------------------------------------------------------
+
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.6.0/firebase-app.js';
+    import { getFirestore, collection, addDoc, serverTimestamp, query, orderBy, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.6.0/firebase-firestore.js';
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const colPQR = collection(db, 'pqrs');
+
+    const form = document.getElementById('pqrForm');
+    const status = document.getElementById('status');
+    const listEl = document.getElementById('list');
+    const search = document.getElementById('qSearch');
+    const filter = document.getElementById('qFilter');
+    const btnExport = document.getElementById('btnExport');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      status.textContent = 'Enviando...';
+      const data = {
+        tipo: document.getElementById('tipo').value,
+        asunto: document.getElementById('asunto').value,
+        descripcion: document.getElementById('descripcion').value,
+        nombre: document.getElementById('nombre').value || null,
+        contacto: document.getElementById('contacto').value || null,
+        estado: 'Nuevo',
+        creado: serverTimestamp()
+      };
+      try {
+        await addDoc(colPQR, data);
+        status.textContent = 'Enviado correctamente';
+        form.reset();
+        setTimeout(()=> status.textContent='',2000);
+      } catch(err) {
+        console.error(err);
+        status.textContent = 'Error al enviar';
+      }
+    });
+
+    // escucha en tiempo real (los PQRs se muestran ordenados por creado)
+    const q = query(colPQR, orderBy('creado','desc'));
+    let cache = [];
+    onSnapshot(q, snap => {
+      cache = [];
+      snap.forEach(doc => { cache.push({id:doc.id, ...doc.data()}); });
+      renderList();
+    });
+
+    function renderList(){
+      const text = (search.value||'').toLowerCase();
+      const tipoFilter = filter.value;
+      listEl.innerHTML = '';
+      const filtered = cache.filter(item=>{
+        if(tipoFilter && item.tipo!==tipoFilter) return false;
+        const hay = [item.asunto, item.descripcion, item.nombre, item.contacto, item.tipo].join(' ').toLowerCase();
+        return hay.includes(text);
+      });
+      if(filtered.length===0){ listEl.innerHTML = '<div class="meta">No hay resultados</div>'; return; }
+      filtered.forEach(it=>{
+        const div = document.createElement('div'); div.className='item';
+        const h = document.createElement('div'); h.innerHTML = `<strong>${escapeHtml(it.asunto)}</strong> <span class="badge">${escapeHtml(it.tipo)}</span>`;
+        const m = document.createElement('div'); m.className='meta';
+        const fecha = it.creado && it.creado.toDate ? it.creado.toDate().toLocaleString() : '';
+        m.textContent = `${fecha} • ${it.nombre||'Anónimo'} • ${it.contacto||''}`;
+        const d = document.createElement('div'); d.textContent = it.descripcion;
+        div.appendChild(h); div.appendChild(m); div.appendChild(d);
+        listEl.appendChild(div);
+      })
+    }
+
+    search.addEventListener('input', renderList);
+    filter.addEventListener('change', renderList);
+
+    btnExport.addEventListener('click', ()=>{
+      exportCSV(cache);
+    });
+
+    function exportCSV(items){
+      if(!items || items.length===0) return alert('No hay datos para exportar');
+      const headers = ['id','tipo','asunto','descripcion','nombre','contacto','estado','creado'];
+      const rows = items.map(it=>{
+        const fecha = it.creado && it.creado.toDate ? it.creado.toDate().toISOString() : '';
+        return headers.map(h=>escapeCsv(it[h]||'')).join(',');
+      });
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'pqrs.csv'; a.click(); URL.revokeObjectURL(url);
+    }
+
+    // util
+    function escapeHtml(s){ if(!s) return ''; return String(s).replace(/[&<>\"]/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
+    function escapeCsv(s){ if(s==null) return ''; return '"'+String(s).replace(/"/g,'""')+'"'; }
+
+  </script>
+
+
+
+</body></html>
